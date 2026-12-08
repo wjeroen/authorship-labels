@@ -5,55 +5,45 @@ An Obsidian plugin that shows who wrote each part of a note. You put a label in 
 ```
 ## Summary (written by Ada)
 ## Hooks (written by Ada, edited by Sam)
-- A bullet Sam checked without changes (written by Ada, approved by Sam)
-A paragraph you both wrote (written by Ada and Sam)
+- A bullet (written by Ada, approved by Sam)
+A paragraph (written by Ada and Sam)
 ```
 
 The label is plain text, so it stays readable anywhere else, for example after pasting into Google Docs, or for an AI assistant that reads the note. It works well next to [Annotation Review](https://github.com/wjeroen/annotation-review), and each plugin works without the other.
 
-## The labels
+## Labels
 
-| Label | Meaning |
-| --- | --- |
-| (written by Ada) | Ada wrote it |
-| (drafted by Ada) | A scaffold Ada made, meant to become someone else's text |
-| (written by Ada, edited by Sam) | Ada's text with Sam's changes |
-| (written by Ada, approved by Sam) | Sam checked Ada's text and changed nothing |
-| (written by Ada and Sam) | They wrote it together |
+A label is one or more roles, separated by commas. A role is a role word, "by", and one or more names: `written by Ada`, `edited by Sam and Kim`, `approved by Ada, Sam, and Kim`. The default roles are written, drafted, edited, and approved. You can rename, add, remove, and reorder them in the settings.
 
-Each role can name several people: `Ada and Sam`, or `Ada, Sam, and Kim`. A label can have an editor and an approver at the same time, `(written by Ada, edited by Sam, approved by Kim)`, and a draft can have them too, `(drafted by Ada, edited by Sam)`.
-
-The plugin only draws the icons. What a label covers is up to the people and the AI that read the note. A suggestion: a heading's label covers its section, a subheading follows the heading above it unless it has its own label, and a paragraph or bullet follows its heading unless it has its own.
+Any combination of roles works, and the same person can have several roles: `(drafted by Ada, written by Sam)`, `(edited by Sam)`, `(written by Ada, edited by Ada)`. What a label means is up to you and the people who read your notes.
 
 ## What you see
 
-- One icon per person per role: what they did (written, drafted, edited, approved), in their color. `(written by Ada and Sam)` shows two pens.
+- One icon per person per role: the role's icon, in the person's color. `(written by Ada and Sam)` shows two pens.
 - Hover the icons to see the full label.
 - In Live Preview, the raw label comes back while the cursor is on that line, so you can edit it as text. Source mode always shows the raw text.
 
 ## Changing a label
 
-- Click or right-click the icons, in Live Preview or Reading view. The menu has the headings Written by, Drafted by, Edited by, and Approved by, with your people under each, and Remove label. Tick people on or off. The menu stays open until you click outside it, so you can tick several people in a row.
+- Click or right-click the icons, in Live Preview or Reading view. The menu has a heading per role with your people under each, and Remove label. Each tick adds or removes only that person in that role. The menu stays open until you click outside it, so you can tick several people in a row.
 - Right-click any heading, paragraph, or bullet and choose **Authorship label**. The same menu is there, also for a line without a label yet.
 - Or run **Set the label of this line** from the command palette. The menu opens at the cursor.
 
-The rules behind the ticks:
-- A person has one role per label. Ticking someone in a new role takes them out of the old one.
-- The last writer is greyed out under Edited by and Approved by, because a label always keeps a writer. While a label has editors or approvers, its last writer cannot be unticked either. Without them, unticking the last writer removes the label.
-- Nobody can edit or approve before someone wrote or drafted, so on a line without a label only Written by and Drafted by work.
-- Ticking someone under Drafted by on written text, or under Written by on a draft, puts only that person in the first role. Editors and approvers stay.
+Unticking the last person in a label removes the label.
 
 ## When a label stays plain text
 
-A label needs `written by` or `drafted by` (one of the two), and can add `edited by` and `approved by`, separated by commas. Only names from the settings count, and each person appears once per label. The label must be the last thing on the line, and it must not be inside a code block, inline code, or the properties. So `(written by Paul Graham)` stays text unless Paul Graham is in your settings.
+Only role words and names from the settings count. Each role appears once per label, and each name once per role. The label must be the last thing on the line, and it must not be inside a code block, inline code, or the properties. So `(written by Paul Graham)` stays text unless Paul Graham is in your settings.
 
-Reading is forgiving: case does not matter, the roles can come in any order, and a list can read `A, B`, `A and B and C`, or `A, B, and C`. So `(Written by ada, Sam)` counts. When you change a label from the menu, the plugin writes it in one standard form: lowercase roles in the order written or drafted, edited, approved, names as in your settings, and lists as `A and B` or `A, B, and C`.
+Reading is forgiving: case does not matter, the roles can come in any order, and a list can read `A, B`, `A and B and C`, or `A, B, and C`. So `(Written by ada, Sam)` counts. When you change a label from the menu, the plugin writes it in one standard form: roles in the order of the settings, words and names as spelled there, and lists as `A and B` or `A, B, and C`.
 
 ## Settings
 
-- **People**: the names that count, each with a color. A new person starts with the color Annotation Review would give the same name, so both plugins match until you pick a color. On a phone, tapping the color opens a picker with sliders. A name cannot contain commas, brackets, or the word "and" between spaces.
+- **People**: the names that count, each with a color. A new person starts with the color Annotation Review would give the same name, so both plugins match until you pick a color. On a phone, tapping the color opens a picker with sliders.
+- **Roles**: the role words, each with a Lucide icon name and a preview, in the order of the menu. Rename a role (for example "approved" to "verified"), add one, remove one, or move it up or down. **Default roles** puts back written (`pen-line`), drafted (`square-dashed-text`), edited (`square-pen`), and approved (`circle-check`). A label that uses a role you remove or rename turns back into plain text.
 - **People in submenus**: off by default, which gives the menu described above. On, each role gets a submenu with the people, which keeps the menu short when you have many people.
-- **Icons**: a Lucide icon name per action, with a preview. Defaults: written `pen-line`, drafted `square-dashed-text`, edited `square-pen`, approved `circle-check`.
+
+Names and role words cannot contain commas, brackets, or the words "and" or "by".
 
 ## Install
 

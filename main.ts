@@ -1,11 +1,11 @@
 import { Editor, MarkdownView, Menu, MenuItem, Notice, Plugin, TFile, setIcon } from "obsidian";
 import type { EditorView } from "@codemirror/view";
-import { ACTION_NAMES, AuthorshipSettingTab, AuthorshipSettings, DEFAULT_SETTINGS } from "./src/settings";
+import { AuthorshipSettingTab, AuthorshipSettings, DEFAULT_ICONS, DEFAULT_SETTINGS, FALLBACK_ICON } from "./src/settings";
 import { editorExtension } from "./src/editor";
 import { processReadingView } from "./src/reading";
 import { defaultColorHex } from "./src/colors";
 import {
-	ACTIONS, Action, Label, canToggle, findLabel, formatLabel, isValidName, relabel, textLineSet, toggle,
+	Label, Words, findLabel, formatLabel, isValidName, isValidRole, relabel, textLineSet, toggle,
 } from "./src/labels";
 
 type Apply = (next: Label | null) => void;
@@ -37,6 +37,15 @@ export default class AuthorshipLabels extends Plugin {
 		return this.settings.people.map(p => p.name);
 	}
 
+	// The names and role words a label can use.
+	words(): Words {
+		return { people: this.people(), roles: this.settings.roles.map(r => r.word) };
+	}
+
+	iconFor(action: string): string {
+		return this.settings.roles.find(r => r.word === action)?.icon || FALLBACK_ICON;
+	}
+
 	colorFor(name: string): string {
 		return this.settings.people.find(p => p.name === name)?.color ?? defaultColorHex(name);
 	}
@@ -47,7 +56,7 @@ export default class AuthorshipLabels extends Plugin {
 		for (const role of label) {
 			for (const person of role.people) {
 				const icon = span.createSpan({ cls: "authorship-label-icon" });
-				setIcon(icon, this.settings.icons[role.action]);
+				setIcon(icon, this.iconFor(role.action));
 				icon.style.color = this.colorFor(person);
 			}
 		}
@@ -64,21 +73,19 @@ export default class AuthorshipLabels extends Plugin {
 			menu.addItem(item => item.setTitle("Add people in the settings first").setDisabled(true));
 			return;
 		}
+		const roles = this.settings.roles.map(r => r.word);
 		let current = start;
-		const ticks: { item: MenuItem; action: Action; person: string }[] = [];
+		const ticks: { item: MenuItem; action: string; person: string }[] = [];
 		let remove: MenuItem | null = null;
 		const refresh = () => {
-			for (const t of ticks) {
-				setTick(t.item, !!current?.find(r => r.action === t.action)?.people.includes(t.person));
-				t.item.setDisabled(!canToggle(current, t.action, t.person));
-			}
+			for (const t of ticks) setTick(t.item, !!current?.find(r => r.action === t.action)?.people.includes(t.person));
 			remove?.setDisabled(!current);
 		};
-		ACTIONS.forEach((action, i) => {
+		roles.forEach((action, i) => {
 			let target = menu;
 			if (i > 0 && !this.settings.submenus) menu.addSeparator();
 			menu.addItem(item => {
-				item.setTitle(`${ACTION_NAMES[action]} by`).setIcon(this.settings.icons[action]);
+				item.setTitle(`${action.charAt(0).toUpperCase()}${action.slice(1)} by`).setIcon(this.iconFor(action));
 				const sub = this.settings.submenus ? submenu(item) : null;
 				if (sub) target = sub;
 				else asHeading(item, menu);
@@ -87,7 +94,7 @@ export default class AuthorshipLabels extends Plugin {
 				target.addItem(item => {
 					item.setTitle(person).onClick(() => {
 						keepOpenOnce(target);
-						current = toggle(current, action, person);
+						current = toggle(current, action, person, roles);
 						apply(current);
 						refresh();
 					});
@@ -140,7 +147,7 @@ export default class AuthorshipLabels extends Plugin {
 		const lines = editor.getValue().split("\n");
 		const text = (lines[line] ?? "").replace(/\r$/, "");
 		if (!text.trim() || !textLineSet(lines).has(line)) return null;
-		return { current: findLabel(text, this.people())?.label ?? null };
+		return { current: findLabel(text, this.words())?.label ?? null };
 	}
 
 	private labelFromCommand(editor: Editor, line: number) {
@@ -162,7 +169,7 @@ export default class AuthorshipLabels extends Plugin {
 
 	private relabelEditorLine(editor: Editor, line: number, next: Label | null) {
 		const old = editor.getLine(line);
-		const updated = relabel(old, this.people(), next ? formatLabel(next) : null);
+		const updated = relabel(old, this.words(), next ? formatLabel(next) : null);
 		if (updated !== old) editor.setLine(line, updated);
 	}
 
@@ -183,17 +190,17 @@ export default class AuthorshipLabels extends Plugin {
 	// Change one line of a note, through its open editor when it has one, so nothing unsaved is lost.
 	async relabelLine(file: TFile, line: number, next: Label | null) {
 		const inner = next ? formatLabel(next) : null;
-		const people = this.people();
+		const words = this.words();
 		const editor = this.openEditor(file);
 		if (editor) {
 			const old = editor.getLine(line);
-			const updated = relabel(old, people, inner);
+			const updated = relabel(old, words, inner);
 			if (updated !== old) editor.setLine(line, updated);
 			return;
 		}
 		await this.app.vault.process(file, data => {
 			const lines = data.split("\n");
-			if (line < lines.length) lines[line] = relabel(lines[line], people, inner);
+			if (line < lines.length) lines[line] = relabel(lines[line], words, inner);
 			return lines.join("\n");
 		});
 	}
@@ -205,8 +212,8 @@ export default class AuthorshipLabels extends Plugin {
 			people: people
 				.filter((p: any) => p && typeof p.name === "string" && isValidName(p.name))
 				.map((p: any) => ({ name: p.name, color: typeof p.color === "string" && p.color ? p.color : defaultColorHex(p.name) })),
+			roles: loadRoles(saved),
 			submenus: typeof saved.submenus === "boolean" ? saved.submenus : DEFAULT_SETTINGS.submenus,
-			icons: Object.assign({}, DEFAULT_SETTINGS.icons, saved.icons),
 		};
 	}
 
@@ -225,6 +232,22 @@ export default class AuthorshipLabels extends Plugin {
 			}
 		});
 	}
+}
+
+// The roles from the settings. Settings from before roles could be changed had only an icon per
+// default role, so those icons carry over.
+function loadRoles(saved: any): AuthorshipSettings["roles"] {
+	if (!Array.isArray(saved.roles)) {
+		return DEFAULT_SETTINGS.roles.map(r => ({ word: r.word, icon: saved.icons?.[r.word] || DEFAULT_ICONS[r.word] }));
+	}
+	const seen = new Set<string>();
+	const out: AuthorshipSettings["roles"] = [];
+	for (const r of saved.roles) {
+		if (!r || typeof r.word !== "string" || !isValidRole(r.word) || seen.has(r.word.toLowerCase())) continue;
+		seen.add(r.word.toLowerCase());
+		out.push({ word: r.word, icon: typeof r.icon === "string" && r.icon ? r.icon : FALLBACK_ICON });
+	}
+	return out;
 }
 
 // A submenu for a menu item. Obsidian's own editor menu uses submenus, but the function is not in

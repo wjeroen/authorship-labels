@@ -3,13 +3,15 @@
 ## Current Sprint
 
 ### High Priority
-- [ ] Test 0.2.0-beta.3 in the vault with the Authorship Labels Test note, on the laptop and the phone
+- [ ] Test 0.3.0-beta.1 in the vault with the Authorship Labels Test note, on the laptop and the phone
 
 ## Completed Recently
+- [x] Roles in the settings: rename, add, remove, and reorder, with written, drafted, edited, and approved as defaults (2026-12-08)
+- [x] Free ticks: any combination of roles, the menu changes only what is ticked, no reading rules in the README (2026-12-08)
 - [x] Check mark comes back when a person is ticked again in the open menu (2026-12-08)
 - [x] Menu with a heading per role that stays open after a tick, submenus as a setting (2026-12-08)
 - [x] Right-click on the icons opens the label menu, one command instead of two (2026-12-08)
-- [x] Fewer limits: drafts can be edited, writers move to other roles, the last writer stays, lenient reading (2026-12-08)
+- [x] Lenient reading: any case, list style, and role order (2026-12-08)
 - [x] MIT license file (2026-12-08)
 - [x] Published through BRAT, repo public with a fresh history (2026-12-08)
 - [x] Labels at the end of paragraphs and bullets, not only headings (2026-12-08)

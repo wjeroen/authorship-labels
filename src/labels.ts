@@ -4,25 +4,28 @@
 //   ## Summary (written by Ada)
 //   - A bullet (written by Ada, edited by Sam)
 //   A paragraph (written by Ada and Sam)
-// Roles: "written by" or "drafted by" (exactly one of the two), then optionally "edited by" and
-// "approved by", each followed by a list of names. Only names from the settings count, and a
-// person appears once per label. Anything else stays plain text.
+// A label is one or more roles, separated by commas. A role is a role word from the settings,
+// "by", and a list of names from the settings. Each role appears once per label, and each name once
+// per role. Anything else stays plain text.
 //
 // Reading is lenient: any case, roles in any order, and lists as "A, B", "A and B and C", or
-// "A, B, and C". Writing is exact: lowercase roles in the order above, names as in the settings,
-// and lists as "A", "A and B", "A, B, and C".
+// "A, B, and C". Writing is exact: roles in the order of the settings, words and names as spelled
+// there, and lists as "A", "A and B", "A, B, and C".
 
-export type Action = "written" | "drafted" | "edited" | "approved";
+// The words a label can use: the people, and the role words in the order the settings give them.
+export interface Words {
+	people: string[];
+	roles: string[];
+}
 
-// The order of the roles in a label, and in the menu.
-export const ACTIONS: Action[] = ["written", "drafted", "edited", "approved"];
+export const DEFAULT_ROLES = ["written", "drafted", "edited", "approved"];
 
 export interface Role {
-	action: Action;
+	action: string;   // a role word as spelled in the settings
 	people: string[];
 }
 
-// The roles of a label in order: written or drafted first, then edited, then approved.
+// The roles of a label, in the order of the settings.
 export type Label = Role[];
 
 export interface Found {
@@ -33,7 +36,6 @@ export interface Found {
 }
 
 export const TRAILING_LABEL = /\s+\(([^()]*)\)\s*$/;
-const ROLE = /(?:^|,\s*)(written|drafted|edited|approved)\s+by\s+/;
 const LIST_SEPARATOR = /\s*,\s*(?:and\s+)?|\s+and\s+/i;
 
 // "A", "A and B", "A, B, and C".
@@ -53,29 +55,37 @@ export function splitNames(text: string, people: string[]): string[] | null {
 	return out;
 }
 
-export function parseInner(inner: string, people: string[]): Label | null {
+// Finds the start of each role in a label: the beginning or a comma, then a role word and "by".
+function rolePattern(roles: string[]): RegExp | null {
+	if (!roles.length) return null;
+	const words = [...roles]
+		.sort((a, b) => b.length - a.length)
+		.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
+	return new RegExp(`(?:^|,\\s*)(${words.join("|")})\\s+by\\s+`, "gi");
+}
+
+function byRoleOrder(roles: string[]) {
+	return (a: Role, b: Role) => roles.indexOf(a.action) - roles.indexOf(b.action);
+}
+
+export function parseInner(inner: string, words: Words): Label | null {
 	const text = inner.trim();
+	const re = rolePattern(words.roles);
+	if (!re) return null;
 	const marks: RegExpExecArray[] = [];
-	const re = new RegExp(ROLE.source, "gi");
 	for (let m = re.exec(text); m; m = re.exec(text)) marks.push(m);
 	if (!marks.length || marks[0].index !== 0) return null;
-	const roles = new Map<Action, string[]>();
-	const seen = new Set<string>();
+	const label: Label = [];
 	for (let i = 0; i < marks.length; i++) {
-		const action = marks[i][1].toLowerCase() as Action;
-		if (roles.has(action)) return null;
+		const action = words.roles.find(r => r.toLowerCase() === marks[i][1].replace(/\s+/g, " ").toLowerCase());
+		if (!action || label.some(r => r.action === action)) return null;
 		const start = marks[i].index + marks[i][0].length;
 		const end = i + 1 < marks.length ? marks[i + 1].index : text.length;
-		const names = splitNames(text.slice(start, end), people);
-		if (!names) return null;
-		for (const name of names) {
-			if (seen.has(name)) return null;
-			seen.add(name);
-		}
-		roles.set(action, names);
+		const names = splitNames(text.slice(start, end), words.people);
+		if (!names || new Set(names).size !== names.length) return null;
+		label.push({ action, people: names });
 	}
-	if (roles.has("written") === roles.has("drafted")) return null;
-	return ACTIONS.filter(a => roles.has(a)).map(a => ({ action: a, people: roles.get(a)! }));
+	return label.sort(byRoleOrder(words.roles));
 }
 
 export function formatLabel(label: Label): string {
@@ -84,64 +94,34 @@ export function formatLabel(label: Label): string {
 
 // The label at the end of a line, or null. The caller decides whether the line is text at all
 // (outside a code block, outside the properties): see textLineSet.
-export function findLabel(line: string, people: string[]): Found | null {
+export function findLabel(line: string, words: Words): Found | null {
 	const m = TRAILING_LABEL.exec(line);
 	if (!m) return null;
-	const label = parseInner(m[1], people);
+	const label = parseInner(m[1], words);
 	if (!label) return null;
 	return { from: m.index, to: line.length, inner: m[1], label };
 }
 
 // The same line with its label replaced, added, or removed (inner = null).
 // A trailing "\r" from a Windows file is kept.
-export function relabel(line: string, people: string[], inner: string | null): string {
+export function relabel(line: string, words: Words, inner: string | null): string {
 	const cr = line.endsWith("\r") ? "\r" : "";
 	const body = cr ? line.slice(0, -1) : line;
-	const found = findLabel(body, people);
+	const found = findLabel(body, words);
 	const base = found ? body.slice(0, found.from) : body.replace(/\s+$/, "");
 	return (inner ? `${base} (${inner})` : base) + cr;
 }
 
-// Whether the menu lets this person be ticked or unticked for this role. Every label keeps at
-// least one writer (or drafter) while it has editors or approvers, so the last writer can be
-// neither unticked nor moved to another role then. Editing and approving need a writer.
-export function canToggle(label: Label | null, action: Action, person: string): boolean {
-	const first = label?.[0];
-	const lastWriter = !!first && first.people.length === 1 && first.people[0] === person;
-	if (action === "written" || action === "drafted") {
-		return !(first && first.action === action && lastWriter && label!.length > 1);
-	}
-	return !!first && !lastWriter;
-}
-
-// The label after ticking or unticking one person for one role in the menu. Null means no label.
-// - A person who gets a new role leaves their old one.
-// - Ticking someone for written while the label is drafted, or the other way around, starts the
-//   first role over with only that person. Editors and approvers stay.
-// - Unticking the only writer of a label without editors or approvers removes the label.
-export function toggle(label: Label | null, action: Action, person: string): Label | null {
-	if (!canToggle(label, action, person)) return label;
-	const roles: Label = (label ?? []).map(r => ({ action: r.action, people: [...r.people] }));
-	const role = roles.find(r => r.action === action);
-	if (role && role.people.includes(person)) {
-		role.people = role.people.filter(p => p !== person);
-		const rest = roles.filter(r => r.people.length);
-		return rest.length ? rest : null;
-	}
-	if (action === "written" || action === "drafted") {
-		if (!roles.length) return [{ action, people: [person] }];
-		if (roles[0].action !== action) roles[0] = { action, people: [person] };
-		else roles[0].people.push(person);
-	} else if (role) {
-		role.people.push(person);
-	} else {
-		roles.push({ action, people: [person] });
-	}
-	const target = roles.find(r => r.action === action)!;
-	for (const r of roles) if (r !== target) r.people = r.people.filter(p => p !== person);
-	return roles
-		.filter(r => r.people.length)
-		.sort((a, b) => ACTIONS.indexOf(a.action) - ACTIONS.indexOf(b.action));
+// The label after ticking or unticking one person for one role in the menu. A tick changes only
+// that person in that role. Null means no label: the last tick was removed.
+export function toggle(label: Label | null, action: string, person: string, roles: string[]): Label | null {
+	const out: Label = (label ?? []).map(r => ({ action: r.action, people: [...r.people] }));
+	const role = out.find(r => r.action === action);
+	if (role && role.people.includes(person)) role.people = role.people.filter(p => p !== person);
+	else if (role) role.people.push(person);
+	else out.push({ action, people: [person] });
+	const rest = out.filter(r => r.people.length).sort(byRoleOrder(roles));
+	return rest.length ? rest : null;
 }
 
 // The indexes (from 0) of the lines that hold text: not inside the properties block at the top,
@@ -168,8 +148,10 @@ export function textLineSet(lines: string[]): Set<number> {
 	return out;
 }
 
-// Whether a name can work in a label at all. The grammar splits lists on commas and " and ", and a
-// label ends at a bracket.
+// Whether a name or a role word can work in a label at all. The grammar splits lists on commas and
+// " and ", finds roles by " by ", and a label ends at a bracket.
 export function isValidName(name: string): boolean {
-	return !!name && name === name.trim() && !/[(),]/.test(name) && !/\sand\s/i.test(name);
+	return !!name && name === name.trim() && !/[(),]/.test(name) && !/\s(and|by)\s/i.test(` ${name} `);
 }
+
+export const isValidRole = isValidName;

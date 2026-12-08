@@ -33,7 +33,7 @@ class LabelWidget extends WidgetType {
 			this.plugin.showLabelMenu(e, this.found.label, next => {
 				if (lineNumber > view.state.doc.lines) return;
 				const line = view.state.doc.line(lineNumber);
-				const updated = relabel(line.text, this.plugin.people(), next ? formatLabel(next) : null);
+				const updated = relabel(line.text, this.plugin.words(), next ? formatLabel(next) : null);
 				if (updated !== line.text) view.dispatch({ changes: { from: line.from, to: line.to, insert: updated } });
 			});
 		};
@@ -69,8 +69,8 @@ export function editorExtension(plugin: AuthorshipLabels) {
 			build(view: EditorView): DecorationSet {
 				this.version = plugin.version;
 				const builder = new RangeSetBuilder<Decoration>();
-				const people = plugin.people();
-				if (!people.length || !view.state.field(editorLivePreviewField, false)) return builder.finish();
+				const words = plugin.words();
+				if (!words.people.length || !view.state.field(editorLivePreviewField, false)) return builder.finish();
 				const doc = view.state.doc;
 				if (doc !== this.doc) {
 					this.doc = doc;
@@ -82,7 +82,7 @@ export function editorExtension(plugin: AuthorshipLabels) {
 					while (pos <= to) {
 						const line = doc.lineAt(pos);
 						if (this.textLines.has(line.number - 1)) {
-							const found = findLabel(line.text, people);
+							const found = findLabel(line.text, words);
 							const touched = ranges.some(r => r.from <= line.to && r.to >= line.from);
 							if (found && !touched) {
 								builder.add(line.from + found.from, line.from + found.to,

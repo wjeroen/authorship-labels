@@ -9,7 +9,7 @@
 | `src/colors.ts` | The default color of a name and hex conversion, with no Obsidian code |
 | `src/editor.ts` | Live Preview: a CodeMirror view plugin that replaces each label with icons |
 | `src/reading.ts` | Reading view: a post processor that replaces each label with icons and finds its source line on a click |
-| `src/settings.ts` | Settings, defaults, and the settings tab with its People rows |
+| `src/settings.ts` | Settings, defaults, and the settings tab with its People and Roles rows |
 | `src/colorpicker.ts` | The phone's color picker, adapted from Annotation Review |
 | `styles.css` | Icon size and spacing, the People rows, the phone's color picker |
 | `tests/labels.mjs` | Tests for `src/labels.ts` and `src/colors.ts`, run by `npm test` |
@@ -17,10 +17,11 @@
 ## Design
 
 - **The label is plain text.** It must survive copying into Google Docs and be readable by AI assistants, so the plugin only changes how it looks, never how it is stored.
-- **Strict about names, lenient about form.** Only names from the settings count, at the end of a line. That keeps ordinary text such as "(written by Paul Graham)" untouched, which matters because every line can carry a label. Case, list separators, and role order do not matter when reading. `formatLabel` writes one standard form, so the menu turns any accepted label into it.
+- **Strict about words, lenient about form.** Only names and role words from the settings count, at the end of a line. That keeps ordinary text such as "(written by Paul Graham)" untouched, which matters because every line can carry a label. Case, list separators, and role order do not matter when reading. `formatLabel` writes one standard form, so the menu turns any accepted label into it.
 - **Any text line.** There is no paragraph or bullet detection. `textLineSet` skips the properties block and fenced code blocks. Reading view looks at the direct text of headings, paragraphs, and list items, where the text ends the line (nothing, a line break, or a nested block follows).
+- **The plugin draws labels and has no opinion about them.** Any combination of roles is a label, and the menu adds or removes exactly what is ticked. Roles are settings (a word and an icon), with written, drafted, edited, and approved as the defaults. What a label means is left to the reader, so the README has no reading rules.
 - **No names in the plugin.** The People list starts empty. A new person's color is the hue hash Annotation Review uses, so the two plugins match without either one reading the other's settings.
-- **Menus are built from `toggle`.** `toggle` and `canToggle` in `src/labels.ts` hold every rule (who may be ticked, what unticking the last writer does), so `fillLabelMenu` only draws them and the tests cover them. The menu keeps the current label and updates its ticks in place after each click.
+- **One grammar for every caller.** `parseInner`, `formatLabel`, and `toggle` take the people and role words from the settings (`Words`), so the editor, Reading view, the menus, and the tests share one set of rules. The menu keeps the current label and updates its ticks in place after each click.
 - **Writes go through the open editor** when the note is open, so an unsaved change in the editor is never overwritten. Otherwise `vault.process`.
 - **The line is found when the menu opens.** The note may have changed since the icons were drawn, so the click asks for the line then. The line number is kept for later ticks, because the first tick redraws the icons and the clicked element is gone after that.
 

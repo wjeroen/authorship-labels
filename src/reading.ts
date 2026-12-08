@@ -9,8 +9,8 @@ import { TRAILING_LABEL, findLabel, parseInner, textLineSet } from "./labels";
 const LINE_END = new Set(["BR", "UL", "OL", "DIV", "P", "BLOCKQUOTE"]);
 
 export function processReadingView(plugin: AuthorshipLabels, el: HTMLElement, ctx: MarkdownPostProcessorContext) {
-	const people = plugin.people();
-	if (!people.length) return;
+	const words = plugin.words();
+	if (!words.people.length) return;
 	el.querySelectorAll("h1, h2, h3, h4, h5, h6, p, li").forEach(block => {
 		// The label must be text of the block itself, not inside a link, bold text, or a tag.
 		for (const node of Array.from(block.childNodes)) {
@@ -18,7 +18,7 @@ export function processReadingView(plugin: AuthorshipLabels, el: HTMLElement, ct
 			const text = node.textContent ?? "";
 			const m = TRAILING_LABEL.exec(text);
 			if (!m) continue;
-			const label = parseInner(m[1], people);
+			const label = parseInner(m[1], words);
 			if (!label) continue;
 			const inner = m[1];
 			const before = text.slice(0, m.index);
@@ -59,21 +59,21 @@ async function sourceLine(
 	span: HTMLElement, inner: string, before: string,
 ): Promise<number> {
 	const lines = (await plugin.noteText(file)).split("\n").map(l => l.replace(/\r$/, ""));
-	const people = plugin.people();
+	const words = plugin.words();
 	const info = ctx.getSectionInfo(el);
 	const text = textLineSet(lines);
 	const from = info ? info.lineStart : 0;
 	const to = info ? Math.min(info.lineEnd, lines.length - 1) : lines.length - 1;
 	const labeled: number[] = [];
-	for (let i = from; i <= to; i++) if (text.has(i) && findLabel(lines[i], people)) labeled.push(i);
+	for (let i = from; i <= to; i++) if (text.has(i) && findLabel(lines[i], words)) labeled.push(i);
 	const spans = Array.from(el.querySelectorAll(".authorship-label"));
 	if (info && labeled.length === spans.length) {
 		const i = labeled[spans.indexOf(span)];
-		if (i !== undefined && findLabel(lines[i], people)?.inner === inner) return i;
+		if (i !== undefined && findLabel(lines[i], words)?.inner === inner) return i;
 	}
 	const shown = before.trim();
 	for (const i of labeled) {
-		const found = findLabel(lines[i], people);
+		const found = findLabel(lines[i], words);
 		if (found && found.inner === inner && lines[i].slice(0, found.from).trimEnd().endsWith(shown)) return i;
 	}
 	return -1;
