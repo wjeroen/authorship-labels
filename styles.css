@@ -1,0 +1,152 @@
+/* The icons that stand in for a label at the end of a line. Their size follows the text, within
+   limits, so an H1 icon is not huge and a small icon is still easy to click. */
+.authorship-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25em;
+	margin-left: 0.4em;
+	vertical-align: middle;
+	cursor: pointer;
+}
+
+.authorship-label:hover {
+	opacity: 0.7;
+}
+
+.authorship-label-icon {
+	display: inline-flex;
+}
+
+.authorship-label-icon svg {
+	width: clamp(14px, 0.75em, 20px);
+	height: clamp(14px, 0.75em, 20px);
+	stroke-width: 2.2;
+}
+
+/* The icon next to each icon name in the settings. */
+.authorship-label-preview {
+	display: inline-flex;
+	margin-right: 8px;
+	color: var(--text-muted);
+}
+
+/* A person row in the settings: the name field yields to the icon and the picker, because on a
+   phone Obsidian stretches a text field to the full width of the row. */
+.authorship-person-row .setting-item-control {
+	flex-wrap: nowrap;
+	gap: 8px;
+}
+
+.authorship-person-row input[type="text"] {
+	flex: 1 1 6em !important;
+	width: auto !important;
+	min-width: 4em;
+}
+
+.authorship-person-preview,
+.authorship-color-slot {
+	display: inline-flex;
+	align-items: center;
+}
+
+/* The phone's color picker: a square swatch in the row opens a sheet with sliders. */
+.authorship-color-swatch {
+	width: 40px !important;
+	height: 40px !important;
+	min-width: 40px;
+	min-height: 40px !important;
+	max-height: 40px;
+	flex: 0 0 40px;
+	padding: 0 !important;
+	border-radius: 8px;
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+}
+
+.authorship-color-modal .modal-content {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.authorship-color-preview {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 14px;
+	padding: 4px 0;
+}
+
+.authorship-color-preview-icon svg {
+	width: 32px;
+	height: 32px;
+	stroke-width: 2.2;
+}
+
+.authorship-color-preview-square {
+	width: 38px;
+	height: 38px;
+	border-radius: 8px;
+	border: 1px solid var(--background-modifier-border);
+}
+
+.authorship-color-row {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.authorship-color-label {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+/* The track and thumb are pseudo elements, fed the gradient and the color through variables. */
+.authorship-color-modal input.authorship-color-slider {
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+}
+
+.authorship-color-modal input.authorship-color-slider::-webkit-slider-runnable-track {
+	box-sizing: border-box;
+	height: 24px;
+	border-radius: 12px;
+	background: var(--authorship-track);
+	border: 1px solid var(--background-modifier-border);
+}
+
+/* Obsidian styles every range thumb, with rules that outrank these, so each of them is pinned. */
+.authorship-color-modal input.authorship-color-slider::-webkit-slider-thumb,
+.authorship-color-modal input.authorship-color-slider:hover::-webkit-slider-thumb,
+.authorship-color-modal input.authorship-color-slider:active::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	box-sizing: border-box;
+	position: static !important;
+	top: 0 !important;
+	width: 30px !important;
+	height: 30px !important;
+	margin-top: -4px;
+	border-radius: 50% !important;
+	background: var(--authorship-thumb) !important;
+	border: 3px solid white !important;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35) !important;
+	opacity: 1 !important;
+	transition: none !important;
+}
+
+.authorship-color-modal input.authorship-color-hex {
+	width: 100%;
+	max-width: none;
+	font-family: var(--font-monospace);
+	font-size: 1.1em;
+}

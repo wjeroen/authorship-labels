@@ -1,0 +1,9 @@
+{
+	"id": "authorship-labels",
+	"name": "Authorship Labels",
+	"version": "0.2.0-beta.1",
+	"minAppVersion": "1.4.0",
+	"description": "Shows who wrote each heading, paragraph, or bullet of a note as colored icons, from a label like (written by Ada) at the end of the line. Click the icons to change the label.",
+	"author": "",
+	"isDesktopOnly": false
+}
