@@ -69,7 +69,7 @@ export default class AuthorshipLabels extends Plugin {
 		let remove: MenuItem | null = null;
 		const refresh = () => {
 			for (const t of ticks) {
-				t.item.setChecked(!!current?.find(r => r.action === t.action)?.people.includes(t.person));
+				setTick(t.item, !!current?.find(r => r.action === t.action)?.people.includes(t.person));
 				t.item.setDisabled(!canToggle(current, t.action, t.person));
 			}
 			remove?.setDisabled(!current);
@@ -234,13 +234,23 @@ function submenu(item: MenuItem): Menu | null {
 	return typeof fn === "function" ? (fn.call(item) as Menu) : null;
 }
 
-// A role heading in a flat menu: styled as a label where Obsidian offers that (not in the public
-// API), and a click on it keeps the menu open.
+// A role heading in a flat menu: styled as a label where Obsidian has setIsLabel, and a click on it
+// keeps the menu open.
 function asHeading(item: MenuItem, menu: Menu) {
 	const fn = (item as any).setIsLabel;
 	if (typeof fn === "function") fn.call(item, true);
 	else item.setDisabled(true);
 	item.onClick(() => keepOpenOnce(menu));
+}
+
+// A check mark that can come and go while the menu is open. Obsidian's setChecked(false) detaches
+// the check mark, and a later setChecked(true) does not put it back, because Obsidian expects a menu
+// to close after one click. So the detached check mark is put back here.
+function setTick(item: MenuItem, on: boolean) {
+	item.setChecked(on);
+	const mark = (item as any).checkIconEl as HTMLElement | undefined;
+	const dom = (item as any).dom as HTMLElement | undefined;
+	if (on && mark && dom && !mark.isConnected) dom.appendChild(mark);
 }
 
 // Obsidian closes a menu right after an item's click handler, with menu.hide(). This skips that one

@@ -3,9 +3,10 @@
 ## Current Sprint
 
 ### High Priority
-- [ ] Test 0.2.0-beta.2 in the vault with the Authorship Labels Test note, on the laptop and the phone
+- [ ] Test 0.2.0-beta.3 in the vault with the Authorship Labels Test note, on the laptop and the phone
 
 ## Completed Recently
+- [x] Check mark comes back when a person is ticked again in the open menu (2026-12-08)
 - [x] Menu with a heading per role that stays open after a tick, submenus as a setting (2026-12-08)
 - [x] Right-click on the icons opens the label menu, one command instead of two (2026-12-08)
 - [x] Fewer limits: drafts can be edited, writers move to other roles, the last writer stays, lenient reading (2026-12-08)

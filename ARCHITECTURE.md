@@ -28,7 +28,8 @@
 
 - A `mousedown` on the icons must be stopped, or CodeMirror moves the cursor onto the line first, which unfolds the raw label before the menu opens.
 - Obsidian does not move the cursor on a right click, so the `editor-menu` event alone does not say which line was clicked. A `contextmenu` listener keeps the last click position, and `lineUnderMenu` turns it into a line.
-- Three menu functions are not in the public API. `MenuItem.setSubmenu` gives the role submenus and the "Authorship label" entry (Obsidian's own editor menu uses it). `MenuItem.setIsLabel` styles the role headings. Without them, the menu is flat and the headings are greyed out.
+- `MenuItem.setSubmenu` is not in the public API. It gives the role submenus and the "Authorship label" entry (Obsidian's own editor menu uses it). Without it, the menu is flat.
+- `MenuItem.setChecked(false)` detaches the check mark, and a later `setChecked(true)` does not put it back, because Obsidian expects a menu to close after one click. `setTick` puts the detached check mark back.
 - Obsidian closes a menu right after an item's click handler by calling `menu.hide()`. `keepOpenOnce` skips that one call so the menu stays open. A timeout puts `hide` back, so if Obsidian stops making the call, the next click outside still closes the menu.
 - In Reading view, a click must find its line. `ctx.getSectionInfo` gives the section. Inside it, the labels on screen and the labeled lines match one to one, in order. Without section info (an embed) or when the counts differ, the line is matched by its label and the text before it.
 - Callouts in Live Preview are drawn by the Reading view renderer, so their labels go through `src/reading.ts`, not `src/editor.ts`.
