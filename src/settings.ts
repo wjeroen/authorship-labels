@@ -11,11 +11,13 @@ export interface Person {
 
 export interface AuthorshipSettings {
 	people: Person[];
+	submenus: boolean;
 	icons: Record<Action, string>;
 }
 
 export const DEFAULT_SETTINGS: AuthorshipSettings = {
 	people: [],
+	submenus: false,
 	icons: {
 		written: "pen-line",
 		drafted: "square-dashed-text",
@@ -42,6 +44,7 @@ export class AuthorshipSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 		this.people(containerEl);
+		this.menu(containerEl);
 		this.icons(containerEl);
 	}
 
@@ -131,6 +134,17 @@ export class AuthorshipSettingTab extends PluginSettingTab {
 			rows.push({ name: "", color: "#888888", named: false });
 			draw();
 		}));
+	}
+
+	private menu(containerEl: HTMLElement) {
+		new Setting(containerEl).setName("Menu").setHeading();
+		new Setting(containerEl)
+			.setName("People in submenus")
+			.setDesc("Off: one menu with a heading per role and the names under it. On: a submenu per role, which keeps the menu short when you have many people.")
+			.addToggle(t => t.setValue(this.plugin.settings.submenus).onChange(async v => {
+				this.plugin.settings.submenus = v;
+				await this.plugin.saveSettings();
+			}));
 	}
 
 	private icons(containerEl: HTMLElement) {

@@ -5,7 +5,7 @@ import { editorExtension } from "./src/editor";
 import { processReadingView } from "./src/reading";
 import { defaultColorHex } from "./src/colors";
 import {
-	ACTIONS, Label, canToggle, findLabel, formatLabel, headingLineAbove, isValidName, relabel, textLineSet, toggle,
+	ACTIONS, Action, Label, canToggle, findLabel, formatLabel, isValidName, relabel, textLineSet, toggle,
 } from "./src/labels";
 
 type Apply = (next: Label | null) => void;
@@ -26,15 +26,6 @@ export default class AuthorshipLabels extends Plugin {
 			id: "set-line-label",
 			name: "Set the label of this line",
 			editorCallback: editor => this.labelFromCommand(editor, editor.getCursor().line),
-		});
-		this.addCommand({
-			id: "set-label",
-			name: "Set the label of the heading above",
-			editorCallback: editor => {
-				const line = headingLineAbove(editor.getValue().split("\n"), editor.getCursor().line);
-				if (line < 0) new Notice("There is no heading above the cursor.");
-				else this.labelFromCommand(editor, line);
-			},
 		});
 		this.registerDomEvent(document, "contextmenu", evt => {
 			this.lastContextMenu = { x: evt.clientX, y: evt.clientY, time: Date.now() };
@@ -63,36 +54,53 @@ export default class AuthorshipLabels extends Plugin {
 		return span;
 	}
 
-	// One item per role, each with a submenu that ticks people on and off, then "Remove label".
-	fillLabelMenu(menu: Menu, current: Label | null, apply: Apply) {
+	// The roles and the people to tick, then "Remove label". By default each role is a heading with
+	// the people under it. With the "People in submenus" setting, each role has a submenu.
+	// The menu stays open after a tick and updates its ticks in place, so several people can be
+	// ticked in a row. A click outside closes it.
+	fillLabelMenu(menu: Menu, start: Label | null, apply: Apply) {
 		const people = this.people();
 		if (!people.length) {
 			menu.addItem(item => item.setTitle("Add people in the settings first").setDisabled(true));
 			return;
 		}
-		for (const action of ACTIONS) {
-			const role = current?.find(r => r.action === action);
-			const open = people.some(p => canToggle(current, action, p));
-			let sub = null as Menu | null;
+		let current = start;
+		const ticks: { item: MenuItem; action: Action; person: string }[] = [];
+		let remove: MenuItem | null = null;
+		const refresh = () => {
+			for (const t of ticks) {
+				t.item.setChecked(!!current?.find(r => r.action === t.action)?.people.includes(t.person));
+				t.item.setDisabled(!canToggle(current, t.action, t.person));
+			}
+			remove?.setDisabled(!current);
+		};
+		ACTIONS.forEach((action, i) => {
+			let target = menu;
+			if (i > 0 && !this.settings.submenus) menu.addSeparator();
 			menu.addItem(item => {
 				item.setTitle(`${ACTION_NAMES[action]} by`).setIcon(this.settings.icons[action]);
-				if (open) sub = submenu(item);
-				// Without submenus, this item is only a heading for the people under it.
-				if (!sub) item.setDisabled(true);
+				const sub = this.settings.submenus ? submenu(item) : null;
+				if (sub) target = sub;
+				else asHeading(item, menu);
 			});
-			if (!open) continue;
 			for (const person of people) {
-				(sub ?? menu).addItem(item => item
-					.setTitle(sub ? person : `${ACTION_NAMES[action]} by ${person}`)
-					.setChecked(!!role?.people.includes(person))
-					.setDisabled(!canToggle(current, action, person))
-					.onClick(() => apply(toggle(current, action, person))));
+				target.addItem(item => {
+					item.setTitle(person).onClick(() => {
+						keepOpenOnce(target);
+						current = toggle(current, action, person);
+						apply(current);
+						refresh();
+					});
+					ticks.push({ item, action, person });
+				});
 			}
-		}
-		if (current) {
-			menu.addSeparator();
-			menu.addItem(item => item.setTitle("Remove label").setIcon("x").onClick(() => apply(null)));
-		}
+		});
+		menu.addSeparator();
+		menu.addItem(item => {
+			remove = item;
+			item.setTitle("Remove label").setIcon("x").onClick(() => apply(null));
+		});
+		refresh();
 	}
 
 	showLabelMenu(at: MouseEvent | { x: number; y: number }, current: Label | null, apply: Apply) {
@@ -197,6 +205,7 @@ export default class AuthorshipLabels extends Plugin {
 			people: people
 				.filter((p: any) => p && typeof p.name === "string" && isValidName(p.name))
 				.map((p: any) => ({ name: p.name, color: typeof p.color === "string" && p.color ? p.color : defaultColorHex(p.name) })),
+			submenus: typeof saved.submenus === "boolean" ? saved.submenus : DEFAULT_SETTINGS.submenus,
 			icons: Object.assign({}, DEFAULT_SETTINGS.icons, saved.icons),
 		};
 	}
@@ -223,4 +232,26 @@ export default class AuthorshipLabels extends Plugin {
 function submenu(item: MenuItem): Menu | null {
 	const fn = (item as any).setSubmenu;
 	return typeof fn === "function" ? (fn.call(item) as Menu) : null;
+}
+
+// A role heading in a flat menu: styled as a label where Obsidian offers that (not in the public
+// API), and a click on it keeps the menu open.
+function asHeading(item: MenuItem, menu: Menu) {
+	const fn = (item as any).setIsLabel;
+	if (typeof fn === "function") fn.call(item, true);
+	else item.setDisabled(true);
+	item.onClick(() => keepOpenOnce(menu));
+}
+
+// Obsidian closes a menu right after an item's click handler, with menu.hide(). This skips that one
+// call. If Obsidian stops making it, the timeout puts hide back, so the menu never gets stuck open.
+function keepOpenOnce(menu: Menu) {
+	const own = menu as any;
+	own.hide = () => {
+		delete own.hide;
+		return menu;
+	};
+	window.setTimeout(() => {
+		if (Object.prototype.hasOwnProperty.call(own, "hide")) delete own.hide;
+	}, 0);
 }

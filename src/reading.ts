@@ -25,16 +25,21 @@ export function processReadingView(plugin: AuthorshipLabels, el: HTMLElement, ct
 			node.textContent = before;
 			const span = plugin.labelElement(inner, label);
 			block.insertBefore(span, node.nextSibling);
-			span.addEventListener("click", e => {
+			// A left or a right click opens the label menu. The source line is found at once, because
+			// the first tick redraws the section and this span is gone then.
+			const open = (e: MouseEvent) => {
 				e.preventDefault();
 				e.stopPropagation();
+				const file = plugin.app.vault.getAbstractFileByPath(ctx.sourcePath);
+				if (!(file instanceof TFile)) return;
+				const line = sourceLine(plugin, file, ctx, el, span, inner, before);
 				plugin.showLabelMenu(e, label, async next => {
-					const file = plugin.app.vault.getAbstractFileByPath(ctx.sourcePath);
-					if (!(file instanceof TFile)) return;
-					const line = await sourceLine(plugin, file, ctx, el, span, inner, before);
-					if (line >= 0) await plugin.relabelLine(file, line, next);
+					const n = await line;
+					if (n >= 0) await plugin.relabelLine(file, n, next);
 				});
-			});
+			};
+			span.addEventListener("click", open);
+			span.addEventListener("contextmenu", open);
 		}
 	});
 }

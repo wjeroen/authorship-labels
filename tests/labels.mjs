@@ -19,11 +19,15 @@ const mod = { exports: {} };
 new Function("module", "exports", "require", built.outputFiles[0].text)(mod, mod.exports, () => ({}));
 const {
 	parseInner, formatLabel, findLabel, relabel, toggle, canToggle, splitNames, joinNames,
-	textLineSet, headingLineSet, headingLineAbove, isValidName, defaultColorHex, hueOf, hslToHex, hexToHsl,
+	textLineSet, isValidName, defaultColorHex, hueOf, hslToHex, hexToHsl,
 } = mod.exports;
 
 const people = ["Ada", "Sam", "Kim"];
 const parse = inner => parseInner(inner, people);
+const canonical = inner => {
+	const label = parse(inner);
+	return label === null ? null : formatLabel(label);
+};
 let failed = 0;
 function test(name, fn) {
 	try {
@@ -47,56 +51,52 @@ test("one role and two roles", () => {
 test("several people per role", () => {
 	assert.deepEqual(parse("written by Ada and Sam"), [{ action: "written", people: ["Ada", "Sam"] }]);
 	assert.deepEqual(parse("written by Ada, Sam, and Kim"), [{ action: "written", people: ["Ada", "Sam", "Kim"] }]);
-	assert.deepEqual(parse("written by Ada, Sam and Kim"), [{ action: "written", people: ["Ada", "Sam", "Kim"] }]);
 	assert.deepEqual(parse("written by Ada, edited by Sam and Kim"), [
 		{ action: "written", people: ["Ada"] },
 		{ action: "edited", people: ["Sam", "Kim"] },
 	]);
-	assert.deepEqual(parse("written by Ada and Kim, approved by Sam"), [
-		{ action: "written", people: ["Ada", "Kim"] },
-		{ action: "approved", people: ["Sam"] },
-	]);
 });
 
-test("edited and approved together, in that order", () => {
-	assert.deepEqual(parse("written by Ada, edited by Sam, approved by Kim"), [
-		{ action: "written", people: ["Ada"] },
-		{ action: "edited", people: ["Sam"] },
-		{ action: "approved", people: ["Kim"] },
-	]);
-	assert.equal(parse("written by Ada, approved by Kim, edited by Sam"), null);
+test("a draft can have editors and approvers", () => {
+	assert.equal(canonical("drafted by Ada, edited by Sam"), "drafted by Ada, edited by Sam");
+	assert.equal(canonical("drafted by Ada, approved by Sam"), "drafted by Ada, approved by Sam");
 });
 
-test("odd lists stay plain text", () => {
-	assert.equal(parse("written by Ada, Sam"), null);
-	assert.equal(parse("written by Ada and Sam and Kim"), null);
-	assert.equal(parse("written by Ada, and Sam"), null);
-	assert.equal(parse("written by Ada,  Sam, and Kim"), null);
-	assert.equal(parse("written by Ada and"), null);
-	assert.equal(splitNames("Ada, Sam"), null);
-	assert.deepEqual(splitNames("Ada"), ["Ada"]);
+test("reading is lenient about case, lists, and order", () => {
+	assert.equal(canonical("Written by Ada"), "written by Ada");
+	assert.equal(canonical("written by ada"), "written by Ada");
+	assert.equal(canonical("WRITTEN BY ADA, EDITED BY SAM"), "written by Ada, edited by Sam");
+	assert.equal(canonical("written by Ada, Sam"), "written by Ada and Sam");
+	assert.equal(canonical("written by Ada and Sam and Kim"), "written by Ada, Sam, and Kim");
+	assert.equal(canonical("written by Ada, Sam and Kim"), "written by Ada, Sam, and Kim");
+	assert.equal(canonical("written by Ada,  Sam,  and  Kim"), "written by Ada, Sam, and Kim");
+	assert.equal(canonical("approved by Kim, written by Ada, edited by Sam"), "written by Ada, edited by Sam, approved by Kim");
+	assert.equal(canonical("edited by Sam, drafted by Ada"), "drafted by Ada, edited by Sam");
 });
 
-test("unknown names, odd shapes and repeats stay plain text", () => {
+test("what still stays plain text", () => {
 	assert.equal(parse("written by Paul Graham"), null);
 	assert.equal(parse("written by Ada and Paul Graham"), null);
-	assert.equal(parse("drafted by Ada, edited by Sam"), null);
-	assert.equal(parse("drafted by Ada, approved by Sam"), null);
 	assert.equal(parse("written by Sam, edited by Sam"), null);
-	assert.equal(parse("written by Ada and Ada"), null);
+	assert.equal(parse("written by Ada and ada"), null);
 	assert.equal(parse("written by Ada, edited by Sam, approved by Sam"), null);
-	assert.equal(parse("Written by Ada"), null);
-	assert.equal(parse("written by ada"), null);
 	assert.equal(parse("edited by Ada"), null);
+	assert.equal(parse("written by Ada, drafted by Sam"), null);
+	assert.equal(parse("written by Ada, written by Sam"), null);
+	assert.equal(parse("written by Ada and"), null);
+	assert.equal(parse("written by Ada,"), null);
+	assert.equal(parse("see notes, written by Ada"), null);
+	assert.equal(parse("written by"), null);
 });
 
-test("formatting writes the comma before and, and reads back the same", () => {
+test("lists are written with the comma before and", () => {
 	assert.equal(joinNames(["Ada"]), "Ada");
 	assert.equal(joinNames(["Ada", "Sam"]), "Ada and Sam");
 	assert.equal(joinNames(["Ada", "Sam", "Kim"]), "Ada, Sam, and Kim");
-	assert.equal(formatLabel(parse("written by Ada, Sam and Kim")), "written by Ada, Sam, and Kim");
+	assert.deepEqual(splitNames("ada, SAM", people), ["Ada", "Sam"]);
+	assert.equal(splitNames("Ada, Bob", people), null);
 	for (const inner of ["written by Ada", "drafted by Ada and Sam", "written by Ada, edited by Sam, approved by Kim"]) {
-		assert.equal(formatLabel(parse(inner)), inner);
+		assert.equal(canonical(inner), inner);
 	}
 });
 
@@ -120,12 +120,12 @@ test("the range covers the space before the bracket", () => {
 	assert.equal(f.inner, "written by Ada, approved by Sam");
 });
 
-test("relabel replaces, adds and removes, on headings and bullets", () => {
+test("relabel replaces, adds and removes", () => {
 	assert.equal(relabel("## A (written by Ada)", people, "written by Sam"), "## A (written by Sam)");
 	assert.equal(relabel("## A  ", people, "drafted by Ada"), "## A (drafted by Ada)");
 	assert.equal(relabel("## A (written by Ada)", people, null), "## A");
 	assert.equal(relabel("## A (see notes)", people, "written by Ada"), "## A (see notes) (written by Ada)");
-	assert.equal(relabel("- A bullet (written by Ada and Sam)", people, "written by Ada"), "- A bullet (written by Ada)");
+	assert.equal(relabel("- A bullet (Written by ada, Sam)", people, "written by Ada"), "- A bullet (written by Ada)");
 	assert.equal(relabel("A paragraph", people, "written by Ada and Sam"), "A paragraph (written by Ada and Sam)");
 });
 
@@ -133,9 +133,9 @@ test("relabel keeps a Windows line ending", () => {
 	assert.equal(relabel("## A (written by Ada)\r", people, null), "## A\r");
 });
 
-const L = inner => parse(inner);
+const L = inner => (inner === null ? null : parse(inner));
 const T = (inner, action, person) => {
-	const next = toggle(inner === null ? null : L(inner), action, person);
+	const next = toggle(L(inner), action, person);
 	return next === null ? null : formatLabel(next);
 };
 
@@ -145,45 +145,55 @@ test("ticking and unticking writers", () => {
 	assert.equal(T("written by Ada and Sam", "written", "Kim"), "written by Ada, Sam, and Kim");
 	assert.equal(T("written by Ada and Sam", "written", "Ada"), "written by Sam");
 	assert.equal(T("written by Ada", "written", "Ada"), null);
-	assert.equal(T("written by Ada, edited by Sam", "written", "Ada"), null);
 });
 
-test("written and drafted start over when switched", () => {
+test("the last writer stays while there are editors or approvers", () => {
+	assert.equal(canToggle(L("written by Ada, edited by Sam"), "written", "Ada"), false);
+	assert.equal(T("written by Ada, edited by Sam", "written", "Ada"), "written by Ada, edited by Sam");
+	assert.equal(canToggle(L("written by Ada, edited by Sam"), "edited", "Ada"), false);
+	assert.equal(canToggle(L("written by Ada and Kim, edited by Sam"), "written", "Ada"), true);
+	assert.equal(T("written by Ada and Kim, edited by Sam", "written", "Ada"), "written by Kim, edited by Sam");
+});
+
+test("a writer moves to editing or approving when other writers stay", () => {
+	assert.equal(T("written by Ada and Sam", "edited", "Sam"), "written by Ada, edited by Sam");
+	assert.equal(T("written by Ada and Sam", "approved", "Ada"), "written by Sam, approved by Ada");
+	assert.equal(canToggle(L("written by Ada"), "edited", "Ada"), false);
+});
+
+test("written and drafted swap the first role and keep the rest", () => {
 	assert.equal(T("drafted by Ada", "written", "Sam"), "written by Sam");
-	assert.equal(T("written by Ada, edited by Sam", "drafted", "Ada"), "drafted by Ada");
+	assert.equal(T("written by Ada, edited by Sam", "drafted", "Ada"), "drafted by Ada, edited by Sam");
+	assert.equal(T("written by Ada and Kim, approved by Sam", "drafted", "Ada"), "drafted by Ada, approved by Sam");
+	assert.equal(T("written by Ada, edited by Sam", "drafted", "Sam"), "drafted by Sam");
 	assert.equal(T(null, "drafted", "Ada"), "drafted by Ada");
 	assert.equal(T("drafted by Ada", "drafted", "Sam"), "drafted by Ada and Sam");
 });
 
 test("editors and approvers", () => {
 	assert.equal(T("written by Ada", "edited", "Sam"), "written by Ada, edited by Sam");
+	assert.equal(T("drafted by Ada", "edited", "Sam"), "drafted by Ada, edited by Sam");
 	assert.equal(T("written by Ada, edited by Sam", "edited", "Kim"), "written by Ada, edited by Sam and Kim");
 	assert.equal(T("written by Ada, edited by Sam", "approved", "Kim"), "written by Ada, edited by Sam, approved by Kim");
 	assert.equal(T("written by Ada, approved by Kim", "edited", "Sam"), "written by Ada, edited by Sam, approved by Kim");
 	assert.equal(T("written by Ada, edited by Sam", "edited", "Sam"), "written by Ada");
-});
-
-test("a person who gets a new role leaves the old one", () => {
 	assert.equal(T("written by Ada, edited by Sam", "approved", "Sam"), "written by Ada, approved by Sam");
 	assert.equal(T("written by Ada, edited by Sam", "written", "Sam"), "written by Ada and Sam");
 });
 
-test("what the menu greys out", () => {
+test("nobody can edit or approve without a writer", () => {
 	assert.equal(canToggle(null, "edited", "Ada"), false);
-	assert.equal(canToggle(L("drafted by Ada"), "approved", "Sam"), false);
-	assert.equal(canToggle(L("written by Ada"), "edited", "Ada"), false);
-	assert.equal(canToggle(L("written by Ada"), "edited", "Sam"), true);
-	assert.equal(canToggle(null, "written", "Ada"), true);
-	assert.equal(T("written by Ada", "edited", "Ada"), "written by Ada");
+	assert.equal(canToggle(null, "approved", "Ada"), false);
+	assert.equal(T(null, "edited", "Ada"), null);
 });
 
-test("every toggle result reads back as a label", () => {
-	const starts = [null, "written by Ada", "drafted by Sam", "written by Ada and Sam, edited by Kim", "written by Ada, approved by Kim"];
+test("every toggle result reads back as the same label", () => {
+	const starts = [null, "written by Ada", "drafted by Sam", "written by Ada and Sam, edited by Kim", "drafted by Ada, approved by Kim"];
 	for (const start of starts) {
 		for (const action of ["written", "drafted", "edited", "approved"]) {
 			for (const person of people) {
 				const out = T(start, action, person);
-				if (out !== null) assert.ok(parse(out), `${start} + ${action} ${person} gave "${out}"`);
+				if (out !== null) assert.equal(canonical(out), out, `${start} + ${action} ${person} gave "${out}"`);
 			}
 		}
 	}
@@ -195,26 +205,20 @@ test("names that cannot work in a label", () => {
 	assert.ok(isValidName("Alexander"));
 	assert.equal(isValidName("Ada, Sam"), false);
 	assert.equal(isValidName("Tom and Jerry"), false);
+	assert.equal(isValidName("Tom AND Jerry"), false);
 	assert.equal(isValidName("Ada (AI)"), false);
 	assert.equal(isValidName(""), false);
 	assert.equal(isValidName(" Ada"), false);
 });
 
 test("lines inside properties and code blocks do not count", () => {
-	const lines = ["---", "# a yaml comment", "---", "# Title", "```bash", "# a shell comment", "```", "## Real", "~~~", "# no", "~~~", "### Also real", "text"];
-	assert.deepEqual([...headingLineSet(lines)], [3, 7, 11]);
-	assert.deepEqual([...textLineSet(lines)], [3, 7, 11, 12]);
+	const lines = ["---", "# a yaml comment", "---", "# Title", "```bash", "# a shell comment", "```", "## Real", "~~~", "# no", "~~~", "text"];
+	assert.deepEqual([...textLineSet(lines)], [3, 7, 11]);
 });
 
 test("a longer fence is only closed by a fence as long", () => {
 	const lines = ["````", "```", "# inside", "````", "# outside"];
-	assert.deepEqual([...headingLineSet(lines)], [4]);
-});
-
-test("the heading above the cursor", () => {
-	const lines = ["# One", "text", "```", "# not a heading", "```", "more"];
-	assert.equal(headingLineAbove(lines, 5), 0);
-	assert.equal(headingLineAbove(["text", "# One"], 0), -1);
+	assert.deepEqual([...textLineSet(lines)], [4]);
 });
 
 test("default colors match the hue hash, and hex round trips", () => {

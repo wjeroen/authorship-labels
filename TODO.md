@@ -3,14 +3,16 @@
 ## Current Sprint
 
 ### High Priority
-- [ ] Test in the vault with the Authorship Labels Test note: Live Preview, Reading view, the menus, the commands, light and dark mode, the phone
+- [ ] Test 0.2.0-beta.2 in the vault with the Authorship Labels Test note, on the laptop and the phone
 
 ## Completed Recently
+- [x] Menu with a heading per role that stays open after a tick, submenus as a setting (2026-12-08)
+- [x] Right-click on the icons opens the label menu, one command instead of two (2026-12-08)
+- [x] Fewer limits: drafts can be edited, writers move to other roles, the last writer stays, lenient reading (2026-12-08)
 - [x] MIT license file (2026-12-08)
 - [x] Published through BRAT, repo public with a fresh history (2026-12-08)
 - [x] Labels at the end of paragraphs and bullets, not only headings (2026-12-08)
 - [x] Several people per role, with a People list and colors in the settings (2026-12-08)
-- [x] Menus with a submenu per role, on the icons, the right-click menu, and the commands (2026-12-08)
 - [x] Icons chosen: written pen-line, drafted square-dashed-text, edited square-pen, approved circle-check (2026-11-24)
 - [x] First version: icons in Live Preview and Reading view, click menu, command, settings (2026-11-24)
 

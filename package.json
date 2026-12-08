@@ -1,6 +1,6 @@
 {
 	"name": "authorship-labels",
-	"version": "0.2.0-beta.1",
+	"version": "0.2.0-beta.2",
 	"description": "Shows who wrote each heading, paragraph, or bullet of a note as colored icons, from a label at the end of the line.",
 	"main": "main.js",
 	"private": true,

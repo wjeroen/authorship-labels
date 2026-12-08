@@ -23,16 +23,22 @@ class LabelWidget extends WidgetType {
 			e.preventDefault();
 			e.stopPropagation();
 		});
-		span.addEventListener("click", e => {
+		// A left or a right click opens the label menu.
+		const open = (e: MouseEvent) => {
 			e.preventDefault();
 			e.stopPropagation();
+			// Find the line at click time, because the note may have changed since this was drawn.
+			// Keep its number, because the first tick redraws the icons and this span is gone then.
+			const lineNumber = view.state.doc.lineAt(view.posAtDOM(span)).number;
 			this.plugin.showLabelMenu(e, this.found.label, next => {
-				// Find the line again at click time: the document may have changed since this was drawn.
-				const line = view.state.doc.lineAt(view.posAtDOM(span));
+				if (lineNumber > view.state.doc.lines) return;
+				const line = view.state.doc.line(lineNumber);
 				const updated = relabel(line.text, this.plugin.people(), next ? formatLabel(next) : null);
 				if (updated !== line.text) view.dispatch({ changes: { from: line.from, to: line.to, insert: updated } });
 			});
-		});
+		};
+		span.addEventListener("click", open);
+		span.addEventListener("contextmenu", open);
 		return span;
 	}
 
